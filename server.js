@@ -109,7 +109,7 @@ http.createServer(async (req, res) => {
       else if (action === 'opt-out') { s.opted_out = true; s.timeline.push({ at: now, event: 'CUSTOMER_OPTED_OUT', detail: '' }); }
       else return err(res, 404, 'NOT_FOUND', 'Unknown action');
       if (['reattempt', 'rto'].includes(action)) db.prepare("UPDATE ndr SET status = 'closed' WHERE tenant = ? AND awb = ?").run(t.id, awb);
-      saveShipment(t.id, s); result = { awb, status: s.status, next_attempt: s.next_attempt, address: s.address, payment_mode: s.payment_mode, opted_out: s.opted_out };
+      saveShipment(t.id, s); result = { awb, status: s.status, next_attempt: s.next_attempt, address: s.address, payment_mode: s.payment_mode, payment_link: s.payment_link || null, opted_out: s.opted_out };
       db.prepare('INSERT INTO writes (tenant, awb, action, body, idem_key, response, at) VALUES (?,?,?,?,?,?,?)').run(t.id, awb, action, JSON.stringify(body), idem, JSON.stringify(result), Date.now());
       // Hidden failure mode: the write is applied, then the response is lost.
       if (t.failure_mode === 'write-500-after-apply' && !db.prepare('SELECT 1 FROM writes WHERE tenant = ? AND awb = ? AND action = ? AND id < (SELECT max(id) FROM writes WHERE tenant = ? AND awb = ?)').get(t.id, awb, action, t.id, awb)) return err(res, 500, 'INTERNAL', 'Gateway timeout');
