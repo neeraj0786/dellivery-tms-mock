@@ -58,7 +58,7 @@ http.createServer(async (req, res) => {
     }
     const t = db.prepare('SELECT * FROM tenants WHERE key_hash = ?').get(hash(String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')));
     if (!t) return err(res, 401, 'UNAUTHORIZED', 'Missing or invalid API key');
-    if (limited(t.id)) return err(res, 429, 'RATE_LIMITED', 'Too many requests', { 'retry-after': String(60 - new Date().getSeconds()) });
+    if (!p.startsWith('/v1/sandbox/') && limited(t.id)) return err(res, 429, 'RATE_LIMITED', 'Too many requests', { 'retry-after': String(60 - new Date().getSeconds()) });
     // Sandbox and audit routes are not flaky.
     if (req.method === 'POST' && p === '/v1/sandbox/ndr') {
       const n = seed('X' + crypto.randomBytes(2).toString('hex').toUpperCase(), 1)[0];
