@@ -31,7 +31,7 @@ const notify = (t, ndr) => { if (!t.webhook_url) return; fetch(t.webhook_url, { 
 const DOCS = `Dellivery TMS API (sandbox)
 Auth: Authorization: Bearer <key>. Get a key: POST /v1/sandbox/tenants {"name"}.
 Limits: 30 requests per minute per key (429 + Retry-After). The service is flaky; retry 5xx.
-GET  /v1/ndr?status=open|closed&page=1&per_page=50     NDR events, paginated (next_page null at the end)
+GET  /v1/ndr?status=open|closed&page=1&per_page=50     NDR events, paginated (next_page null at the end); ?awb= for one
 GET  /v1/shipments/{awb}                                shipment, status and timeline
 POST /v1/shipments/{awb}/reattempt  {"date":"YYYY-MM-DD","slot":"morning|afternoon|evening","note"}
 POST /v1/shipments/{awb}/address    {"line1","landmark","city","pincode"}
@@ -76,6 +76,8 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/v1/ndr') {
       const page = Math.max(1, Number(url.searchParams.get('page') || 1)); const per = Math.min(50, Math.max(1, Number(url.searchParams.get('per_page') || 50)));
       const status = url.searchParams.get('status') || 'open';
+      const awbQ = url.searchParams.get('awb');
+      if (awbQ) { const r = db.prepare('SELECT data, status FROM ndr WHERE tenant = ? AND awb = ?').get(t.id, awbQ); return json(res, 200, { data: r ? [{ ...JSON.parse(r.data), status: r.status }] : [], page: 1, per_page: 1, total: r ? 1 : 0, next_page: null }); }
       const total = db.prepare('SELECT count(*) n FROM ndr WHERE tenant = ? AND status = ?').get(t.id, status).n;
       const rows = db.prepare('SELECT data FROM ndr WHERE tenant = ? AND status = ? ORDER BY created_at, ndr_id LIMIT ? OFFSET ?').all(t.id, status, per, (page - 1) * per);
       return json(res, 200, { data: rows.map((r) => JSON.parse(r.data)), page, per_page: per, total, next_page: page * per < total ? page + 1 : null });
